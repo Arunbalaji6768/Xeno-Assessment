@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DataForge — Transaction Data Validation & Processing Platform</title>
+    <meta name="description" content="Enterprise-grade transaction data validation platform. Validate phone numbers, dates, and data integrity across international formats.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</head>
+<body>
+    <!-- Animated Background -->
+    <div class="bg-animation">
+        <div class="bg-orb bg-orb-1"></div>
+        <div class="bg-orb bg-orb-2"></div>
+        <div class="bg-orb bg-orb-3"></div>
+        <div class="bg-grid"></div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Country Rule Management Modal -->
+    <div class="modal-overlay hidden" id="country-modal-overlay">
+        <div class="modal" id="country-modal">
+            <div class="modal-header">
+                <h3>🌍 Country Rule Management</h3>
+                <button class="btn btn-ghost btn-sm" id="btn-close-country-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="modal-desc">Configure phone validation rules per country. Rules are used during validation to check phone number length and format.</p>
+                
+                <div class="country-rules-list" id="country-rules-list">
+                    <!-- Dynamically populated -->
+                </div>
+
+                <div class="add-country-form">
+                    <h4>Add New Country Rule</h4>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Country Code (2-letter)</label>
+                            <input type="text" id="new-country-code" placeholder="e.g. FR" maxlength="2" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label>Country Name</label>
+                            <input type="text" id="new-country-name" placeholder="e.g. France" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label>Dial Code</label>
+                            <input type="text" id="new-country-dial" placeholder="e.g. +33" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label>Phone Length</label>
+                            <input type="number" id="new-country-length" placeholder="e.g. 9" class="form-input">
+                        </div>
+                        <div class="form-group form-group-wide">
+                            <label>Regex Pattern (optional)</label>
+                            <input type="text" id="new-country-pattern" placeholder="e.g. ^[1-9]\\d{8}$" class="form-input">
+                        </div>
+                    </div>
+                    <button class="btn btn-primary btn-sm" id="btn-add-country-rule">+ Add Country Rule</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="header" id="header">
+        <div class="header-inner">
+            <div class="logo">
+                <div class="logo-icon">
+                    <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+                        <rect width="32" height="32" rx="8" fill="url(#logoGrad)"/>
+                        <path d="M8 16L14 10L20 16L14 22L8 16Z" fill="white" opacity="0.9"/>
+                        <path d="M14 16L20 10L26 16L20 22L14 16Z" fill="white" opacity="0.6"/>
+                        <defs><linearGradient id="logoGrad" x1="0" y1="0" x2="32" y2="32"><stop stop-color="#6366F1"/><stop offset="1" stop-color="#8B5CF6"/></linearGradient></defs>
+                    </svg>
+                </div>
+                <span class="logo-text">DataForge</span>
+                <span class="logo-badge">v1.0</span>
+            </div>
+            <nav class="nav-links">
+                <a href="#upload" class="nav-link active" data-section="upload">Upload</a>
+                <a href="#configure" class="nav-link" data-section="configure">Configure</a>
+                <a href="#results" class="nav-link" data-section="results">Results</a>
+            </nav>
+            <div class="header-actions">
+                <button id="btn-sample-data" class="btn btn-ghost" title="Load sample data">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 1h7l3 3v9a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1zm6.5 0v3.5H13L9.5 1zM5 7h6v1H5V7zm0 2h6v1H5V9zm0 2h4v1H5v-1z"/></svg>
+                    Sample Data
+                </button>
+                <button id="btn-theme-toggle" class="btn btn-ghost btn-icon" title="Toggle theme">
+                    <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" id="theme-icon-dark"><path d="M9 0a9 9 0 1 0 0 18A7 7 0 0 1 9 0z"/></svg>
+                    <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" id="theme-icon-light" class="hidden"><circle cx="9" cy="9" r="4"/><path d="M9 0v2M9 16v2M0 9h2M16 9h2M2.6 2.6l1.4 1.4M14 14l1.4 1.4M2.6 15.4l1.4-1.4M14 4l1.4-1.4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="main">
+        <!-- Hero -->
+        <section class="hero" id="hero">
+            <div class="hero-content">
+                <div class="hero-badge"><span class="badge-dot"></span>Enterprise-Grade Data Validation</div>
+                <h1 class="hero-title">Validate & Process<br><span class="gradient-text">Transaction Data</span><br>at Scale</h1>
+                <p class="hero-subtitle">Upload CSV datasets — single or multiple files — validate phone numbers, dates, and data integrity across 10+ international formats. Download cleaned data or split into chunks.</p>
+                <div class="hero-stats">
+                    <div class="stat-item"><span class="stat-value">10+</span><span class="stat-label">Country Formats</span></div>
+                    <div class="stat-item"><span class="stat-value">15+</span><span class="stat-label">Validation Rules</span></div>
+                    <div class="stat-item"><span class="stat-value">100%</span><span class="stat-label">Client-Side</span></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ═══════════ STEP 1: UPLOAD ═══════════ -->
+        <section class="section" id="upload">
+            <div class="section-header">
+                <div class="step-indicator"><span class="step-number">01</span><div class="step-line"></div></div>
+                <div><h2 class="section-title">Upload Dataset</h2><p class="section-subtitle">Drag & drop your CSV files or click to browse. Supports single combined file or multiple separate files.</p></div>
+            </div>
+
+            <div class="upload-mode-toggle">
+                <button class="mode-btn active" id="mode-single" data-mode="single">
+                    <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><path d="M2 2h11l3 3v11H2V2zm10.5 0v3.5H16L12.5 2z"/></svg>
+                    Single File
+                </button>
+                <button class="mode-btn" id="mode-multiple" data-mode="multiple">
+                    <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><path d="M1 4h9l2 2v9H1V4zm8.5 0v2.5H13L9.5 4z"/><path d="M5 1h9l2 2v9h-2V4L11 1H5z" opacity="0.5"/></svg>
+                    Multiple Files
+                </button>
+            </div>
+
+            <!-- Single File Upload -->
+            <div class="upload-zone-wrapper" id="single-upload-wrapper">
+                <div class="upload-zone" id="drop-zone-single">
+                    <div class="upload-icon">
+                        <svg width="48" height="48" viewBox="0 0 48 48" fill="none"><path d="M24 32V16M24 16L18 22M24 16L30 22" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 32V36C8 38.2 9.8 40 12 40H36C38.2 40 40 38.2 40 36V32" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </div>
+                    <h3 class="upload-title">Drop your CSV file here</h3>
+                    <p class="upload-desc">or click to browse · Supports .csv up to 50MB</p>
+                    <input type="file" id="file-input-single" accept=".csv" hidden>
+                    <button class="btn btn-primary upload-btn" id="btn-browse-single">Browse Files</button>
+                </div>
+            </div>
+
+            <!-- Multiple Files Upload -->
+            <div class="upload-zone-wrapper hidden" id="multiple-upload-wrapper">
+                <div class="multi-upload-grid">
+                    <div class="upload-zone upload-zone-sm" id="drop-zone-orders" data-type="orders">
+                        <div class="upload-zone-label">Order Details</div>
+                        <div class="upload-icon-sm"><svg width="28" height="28" viewBox="0 0 28 28" fill="none"><path d="M14 18V10M14 10L10 14M14 10L18 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
+                        <p class="upload-desc-sm">Drop orders CSV</p>
+                        <input type="file" id="file-input-orders" accept=".csv" hidden>
+                        <div class="file-attached hidden" id="file-attached-orders"><svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M5.5 10L2 6.5l1-1 2.5 2.5L11 2.5l1 1L5.5 10z"/></svg><span class="file-name"></span></div>
+                    </div>
+                    <div class="upload-zone upload-zone-sm" id="drop-zone-products" data-type="products">
+                        <div class="upload-zone-label">Product Details</div>
+                        <div class="upload-icon-sm"><svg width="28" height="28" viewBox="0 0 28 28" fill="none"><path d="M14 18V10M14 10L10 14M14 10L18 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
+                        <p class="upload-desc-sm">Drop products CSV</p>
+                        <input type="file" id="file-input-products" accept=".csv" hidden>
+                        <div class="file-attached hidden" id="file-attached-products"><svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M5.5 10L2 6.5l1-1 2.5 2.5L11 2.5l1 1L5.5 10z"/></svg><span class="file-name"></span></div>
+                    </div>
+                    <div class="upload-zone upload-zone-sm" id="drop-zone-payments" data-type="payments">
+                        <div class="upload-zone-label">Payment Info</div>
+                        <div class="upload-icon-sm"><svg width="28" height="28" viewBox="0 0 28 28" fill="none"><path d="M14 18V10M14 10L10 14M14 10L18 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
+                        <p class="upload-desc-sm">Drop payments CSV</p>
+                        <input type="file" id="file-input-payments" accept=".csv" hidden>
+                        <div class="file-attached hidden" id="file-attached-payments"><svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M5.5 10L2 6.5l1-1 2.5 2.5L11 2.5l1 1L5.5 10z"/></svg><span class="file-name"></span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- File Preview -->
+            <div class="file-preview hidden" id="file-preview">
+                <div class="preview-header">
+                    <div class="preview-file-info">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path d="M3 2h9l4 4v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/></svg>
+                        <div><span class="preview-filename" id="preview-filename">data.csv</span><span class="preview-meta" id="preview-meta">0 rows · 0 columns · 0 KB</span></div>
+                    </div>
+                    <button class="btn btn-ghost btn-sm" id="btn-remove-file">✕ Remove</button>
+                </div>
+                <div class="preview-table-wrapper"><table class="preview-table" id="preview-table"><thead id="preview-thead"></thead><tbody id="preview-tbody"></tbody></table></div>
+                <p class="preview-note">Showing first 5 rows preview</p>
+            </div>
+        </section>
+
+        <!-- ═══════════ STEP 2: CONFIGURE ═══════════ -->
+        <section class="section" id="configure">
+            <div class="section-header">
+                <div class="step-indicator"><span class="step-number">02</span><div class="step-line"></div></div>
+                <div><h2 class="section-title">Configure Validation</h2><p class="section-subtitle">Fine-tune validation rules and processing options.</p></div>
+            </div>
+
+            <div class="config-grid">
+                <!-- Column Mapping -->
+                <div class="config-card" id="config-mapping">
+                    <div class="config-card-header"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path d="M3 3h14v2H3V3zm0 4h14v2H3V7zm0 4h10v2H3v-2zm0 4h6v2H3v-2z"/></svg><h3>Column Mapping</h3></div>
+                    <p class="config-desc">Map your CSV columns to expected fields. Auto-detected where possible.</p>
+                    <div class="mapping-grid" id="mapping-grid"><p class="mapping-placeholder">Upload a file to configure column mappings</p></div>
+                </div>
+
+                <!-- Phone Validation -->
+                <div class="config-card">
+                    <div class="config-card-header">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path d="M4 2a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H4zm3 15a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg>
+                        <h3>Phone Validation</h3>
+                        <button class="btn btn-ghost btn-sm" id="btn-manage-countries" style="margin-left:auto;">⚙ Manage Rules</button>
+                    </div>
+                    <p class="config-desc">Select country-specific phone number rules.</p>
+                    <div class="country-chips" id="country-chips"></div>
+                    <label class="config-label"><input type="checkbox" id="chk-auto-detect-country" checked><span>Auto-detect country from country_code column</span></label>
+                </div>
+
+                <!-- Date Validation -->
+                <div class="config-card">
+                    <div class="config-card-header"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path d="M6 2v2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H8V2H6zM4 8h12v8H4V8z"/></svg><h3>Date & Time Formats</h3></div>
+                    <p class="config-desc">Select accepted date formats for validation.</p>
+                    <div class="date-format-list" id="date-format-list"></div>
+                </div>
+
+                <!-- Processing Options -->
+                <div class="config-card">
+                    <div class="config-card-header"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path d="M10 1a9 9 0 1 1 0 18A9 9 0 0 1 10 1zm0 4a1 1 0 0 0-1 1v4a1 1 0 0 0 .29.71l3 3a1 1 0 0 0 1.42-1.42L11 9.59V6a1 1 0 0 0-1-1z"/></svg><h3>Processing Options</h3></div>
+                    <p class="config-desc">Configure output and chunking settings.</p>
+                    <div class="config-option">
+                        <label class="config-label-block">Chunk Size (rows per file)</label>
+                        <div class="range-wrapper"><input type="range" id="chunk-size" min="100" max="10000" step="100" value="1000" class="range-input"><span class="range-value" id="chunk-size-value">1,000</span></div>
+                    </div>
+                    <div class="config-option"><label class="config-label"><input type="checkbox" id="chk-remove-duplicates" checked><span>Remove duplicate rows</span></label></div>
+                    <div class="config-option"><label class="config-label"><input type="checkbox" id="chk-trim-whitespace" checked><span>Trim whitespace from all fields</span></label></div>
+                    <div class="config-option"><label class="config-label"><input type="checkbox" id="chk-standardize-phone" checked><span>Standardize phone number format</span></label></div>
+                </div>
+            </div>
+
+            <div class="validate-action">
+                <button class="btn btn-primary btn-lg" id="btn-validate" disabled>
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path d="M10 1a9 9 0 1 1 0 18A9 9 0 0 1 10 1zm3.7 6.3a1 1 0 0 0-1.4 0L9 10.6l-1.3-1.3a1 1 0 0 0-1.4 1.4l2 2a1 1 0 0 0 1.4 0l4-4a1 1 0 0 0 0-1.4z"/></svg>
+                    Validate & Process Data
+                </button>
+            </div>
+        </section>
+
+        <!-- Processing Overlay -->
+        <div class="processing-overlay hidden" id="processing-overlay">
+            <div class="processing-card">
+                <div class="processing-spinner"></div>
+                <h3 class="processing-title">Processing Your Data</h3>
+                <p class="processing-status" id="processing-status">Initializing validation engine...</p>
+                <div class="progress-bar-wrapper"><div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div><span class="progress-text" id="progress-text">0%</span></div>
+                <div class="processing-details"><span>Rows processed: <strong id="rows-processed">0</strong></span><span>Errors found: <strong id="errors-found">0</strong></span></div>
+            </div>
+        </div>
+
+        <!-- ═══════════ STEP 3: RESULTS ═══════════ -->
+        <section class="section hidden" id="results">
+            <div class="section-header">
+                <div class="step-indicator"><span class="step-number">03</span><div class="step-line"></div></div>
+                <div><h2 class="section-title">Validation Results</h2><p class="section-subtitle">Review validation summary, download cleaned data, and export chunked files.</p></div>
+            </div>
+
+            <!-- Stats Dashboard -->
+            <div class="stats-dashboard" id="stats-dashboard">
+                <div class="stat-card stat-total"><div class="stat-card-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M3 3h7v7H3V3zm11 0h7v7h-7V3zM3 14h7v7H3v-7zm11 0h7v7h-7v-7z"/></svg></div><div class="stat-card-value" id="stat-total-rows">0</div><div class="stat-card-label">Total Records</div></div>
+                <div class="stat-card stat-valid"><div class="stat-card-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/></svg></div><div class="stat-card-value" id="stat-valid-rows">0</div><div class="stat-card-label">Valid Records</div></div>
+                <div class="stat-card stat-invalid"><div class="stat-card-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z"/></svg></div><div class="stat-card-value" id="stat-invalid-rows">0</div><div class="stat-card-label">Invalid Records</div></div>
+                <div class="stat-card stat-rate"><div class="stat-card-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg></div><div class="stat-card-value" id="stat-pass-rate">0%</div><div class="stat-card-label">Pass Rate</div></div>
+            </div>
+
+            <!-- Charts -->
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <h3 class="chart-title">Validation Overview</h3>
+                    <div class="chart-container"><canvas id="chart-pie"></canvas></div>
+                </div>
+                <div class="chart-card">
+                    <h3 class="chart-title">Errors by Category</h3>
+                    <div class="chart-container"><canvas id="chart-bar"></canvas></div>
+                </div>
+            </div>
+
+            <!-- Error Breakdown + Error Table -->
+            <div class="results-grid">
+                <div class="result-card">
+                    <div class="result-card-header"><h3>Error Breakdown</h3><span class="result-badge" id="total-error-types">0 types</span></div>
+                    <div class="error-chart" id="error-chart"></div>
+                </div>
+                <div class="result-card result-card-wide">
+                    <div class="result-card-header">
+                        <h3>Error Details</h3>
+                        <div class="result-actions">
+                            <div class="search-box">
+                                <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M10 6.5a3.5 3.5 0 1 0-7 0 3.5 3.5 0 0 0 7 0zm1 0a4.5 4.5 0 1 1-1.4 3.1l3.15 3.15a.5.5 0 0 0 .7-.7l-3.15-3.15A4.5 4.5 0 0 1 11 6.5z"/></svg>
+                                <input type="text" id="error-search" placeholder="Search errors..." class="search-input">
+                            </div>
+                            <button class="btn btn-ghost btn-sm" id="btn-prev-page" disabled>← Prev</button>
+                            <span class="page-info" id="page-info">Page 1</span>
+                            <button class="btn btn-ghost btn-sm" id="btn-next-page">Next →</button>
+                        </div>
+                    </div>
+                    <div class="error-table-wrapper">
+                        <table class="error-table" id="error-table">
+                            <thead><tr><th>Row</th><th>Field</th><th>Value</th><th>Error</th><th>Severity</th></tr></thead>
+                            <tbody id="error-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Download Section -->
+            <div class="download-section" id="download-section">
+                <h3 class="download-title">📥 Download Results</h3>
+                <div class="download-grid">
+                    <div class="download-card">
+                        <div class="download-card-icon dl-icon-clean">
+                            <svg width="28" height="28" viewBox="0 0 28 28" fill="none"><path d="M14 3v14m0 0l-5-5m5 5l5-5M5 22h18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </div>
+                        <h4>Cleaned Data</h4>
+                        <p>Valid rows only, cleaned & standardized</p>
+                        <span class="download-meta" id="dl-cleaned-meta">0 rows</span>
+                        <button class="btn btn-primary btn-sm" id="btn-dl-cleaned">Download CSV</button>
+                    </div>
+                    <div class="download-card">
+                        <div class="download-card-icon dl-icon-errors">
+                            <svg width="28" height="28" viewBox="0 0 28 28" fill="none"><path d="M14 3v14m0 0l-5-5m5 5l5-5M5 22h18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </div>
+                        <h4>Error Report</h4>
+                        <p>Invalid rows with error descriptions</p>
+                        <span class="download-meta" id="dl-errors-meta">0 errors</span>
+                        <button class="btn btn-secondary btn-sm" id="btn-dl-errors">Download CSV</button>
+                    </div>
+                    <div class="download-card">
+                        <div class="download-card-icon dl-icon-chunks">
+                            <svg width="28" height="28" viewBox="0 0 28 28" fill="none"><path d="M14 3v14m0 0l-5-5m5 5l5-5M5 22h18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </div>
+                        <h4>Chunked Files</h4>
+                        <p>Split into manageable chunks (ZIP)</p>
+                        <span class="download-meta" id="dl-chunks-meta">0 chunks</span>
+                        <button class="btn btn-secondary btn-sm" id="btn-dl-chunks">Download ZIP</button>
+                    </div>
+                    <div class="download-card">
+                        <div class="download-card-icon dl-icon-report">
+                            <svg width="28" height="28" viewBox="0 0 28 28" fill="none"><path d="M14 3v14m0 0l-5-5m5 5l5-5M5 22h18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </div>
+                        <h4>PDF Summary</h4>
+                        <p>Complete validation report as PDF</p>
+                        <span class="download-meta" id="dl-report-meta">Summary</span>
+                        <button class="btn btn-secondary btn-sm" id="btn-dl-pdf">Export PDF</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="restart-action">
+                <button class="btn btn-ghost btn-lg" id="btn-restart">
+                    <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><path d="M9 3V1L5 4l4 3V5a5 5 0 1 1-4.33 7.5L3.1 13.6A7 7 0 1 0 9 3z"/></svg>
+                    Process Another File
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="footer-inner">
+            <p>&copy; 2026 DataForge — Transaction Data Validation Platform</p>
+            <p class="footer-note">All processing happens client-side. Your data never leaves your browser.</p>
+        </div>
+    </footer>
+
+    <script src="js/config.js"></script>
+    <script src="js/validator.js"></script>
+    <script src="js/csv-handler.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
